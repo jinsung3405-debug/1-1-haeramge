@@ -266,7 +266,7 @@ addEventListener('storage',e=>{if(e.key===KEY||e.key===null){S=load();render()}}
 // 기기 잠금: 로그인하기 전에는 명단을 받지도, 그리지도 않는다
 function show(on){for(const i of['nav','count'])$(i).hidden=!on;$('lock').hidden=on;if(!on)for(const i of['v-list','v-book','v-admin'])$(i).hidden=true}
 function lock(){ready=false;ROSTER={};HOME={};share=null;$('qr').replaceChildren();$('shC').textContent='';for(const i of['names','classes','book','vis','added','prz'])$(i).replaceChildren();
- for(const i of['sign','pinD','okDlg','tchW'])if($(i).open)$(i).close();show(false);$('lockI').focus()}
+ for(const i of['sign','pinD','okDlg','tchW'])if($(i).open)$(i).close();$('reg').open=false;show(false)}
 async function start(){const j=await api('roster');if(cfg&&!cfg.view)cfg.view=await oldView(cfg.token).catch(()=>'');
  share=cfg?await unseal('share',cfg.token,SEALED_SHARE).then(JSON.parse).catch(()=>null):null;
  HOME=cfg?await unseal('hr',cfg.token,SEALED_HOME).then(JSON.parse).catch(()=>({})):{};ROSTER=j.roster;cls=ROSTER[cls]?cls:Object.keys(ROSTER)[0];
@@ -287,4 +287,5 @@ async function boot(){const h=location.hash,k=new URLSearchParams(h.slice(1)).ge
  if(k){history.replaceState(null,'','/');await api('login','POST',{key:k}).catch(x=>{throw x.code==='password'?Error('부스 링크가 올바르지 않아요.'):x})}
  await start()}
 addEventListener('hashchange',()=>{if(/^#[ksp]=/.test(location.hash))location.reload()});
-boot().catch(x=>{lock();if(x.code!=='auth')$('lockE').textContent=x.message});
+// 등록하지 않은 기기에는 부스 안내만 보인다. 링크나 코드가 틀렸을 때는 등록 칸을 펼쳐 알려 준다
+boot().catch(x=>{lock();if(x.code!=='auth'&&x.code!=='config'){$('lockE').textContent=x.message;$('reg').open=true}});
