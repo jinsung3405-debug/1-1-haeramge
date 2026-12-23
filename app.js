@@ -16,21 +16,24 @@ const all=()=>Object.keys(ROSTER).flatMap(people);
 const p2=n=>String(n).padStart(2,'0');
 const hm=t=>{const d=new Date(t);return p2(d.getHours())+':'+p2(d.getMinutes())};
 const full=t=>{const d=new Date(t);return `${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())} ${hm(t)}`};
-const label=s=>s.n==null?'추가':s.n+'번';
+// 이름이 '선생님'으로 끝나는 추가 인원은 선생님이다. 인원수와 젤리 순번에 넣지 않고, 1001~1999 사이 번호를 쓴다
+const isT=s=>s.n==null&&/선생님$/.test(s.name),who=s=>isT(s)?s.name:s.name+' 학생';
+const teacherNo=d=>{const u=new Set(Object.values(d.visits).map(v=>v.no)),f=[];for(let n=1001;n<2000;n++)if(!u.has(n))f.push(n);return f[Math.floor(Math.random()*f.length)]};
+const label=s=>isT(s)?'선생님':s.n==null?'추가':s.n+'번';
 function say(t){$('msg').textContent=t;$('msg').hidden=false;clearTimeout(msgTimer);msgTimer=setTimeout(()=>$('msg').hidden=true,3500)}
 function safe(fn){try{return change(fn)}catch(e){say('저장하지 못했어요. 선생님께 알려 주세요.');return false}}
 
 function title(){if($('booth').textContent!==S.booth)for(const h of['booth','boothO'])$(h).replaceChildren(...S.booth.split(' ').flatMap((w,i)=>{const e=el('span','wd');e.append(...[...w].map(c=>el('i','',c)));return i?[' ',e]:[e]}));}
 function render(){
  if(!ready)return;
- const A=all(),V=S.visits;
- title();$('cnt').textContent=A.filter(s=>V[s.id]).length;$('tot').textContent=A.length;
- $('byg').textContent=['1','2','3'].map(g=>{const G=A.filter(s=>s.c[0]===g);return `${g}학년 ${G.filter(s=>V[s.id]).length}/${G.length}`}).join('   ');
+ const A=all(),V=S.visits,C=A.filter(s=>!isT(s));
+ title();$('cnt').textContent=C.filter(s=>V[s.id]).length;$('tot').textContent=C.length;
+ $('byg').textContent=['1','2','3'].map(g=>{const G=C.filter(s=>s.c[0]===g);return `${g}학년 ${G.filter(s=>V[s.id]).length}/${G.length}`}).join('   ');
  document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===view));
  for(const v of['list','book','admin'])$('v-'+v).hidden=v!==view;
  if(view==='list'){
   $('classes').replaceChildren(...['1','2','3'].map(g=>{const d=el('div');d.append(el('div','grade',g+'학년'));const r=el('div','row');
-   Object.keys(ROSTER).filter(c=>c[0]===g).forEach(c=>{const P=people(c),b=el('button','cls',c);b.append(el('small','',P.filter(s=>V[s.id]).length+'/'+P.length));b.setAttribute('aria-pressed',c===cls);b.onclick=()=>{cls=c;render()};r.append(b)});d.append(r);return d}));
+   Object.keys(ROSTER).filter(c=>c[0]===g).forEach(c=>{const P=people(c).filter(s=>!isT(s)),b=el('button','cls',c);b.append(el('small','',P.filter(s=>V[s.id]).length+'/'+P.length));b.setAttribute('aria-pressed',c===cls);b.onclick=()=>{cls=c;render()};r.append(b)});d.append(r);return d}));
   $('clsT').textContent=cls.replace('-','학년 ')+'반';
   $('names').replaceChildren(...people(cls).map(s=>{const v=V[s.id],li=el('li'),b=el('button','st'+(v?' done':'')),x=el('span','box'),t=el('span');
    x.innerHTML='<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10l5 5 9-11" fill="none" stroke="currentColor" stroke-width="3.5"/></svg>';
@@ -40,9 +43,9 @@ function render(){
  if(view==='book'){
   const L=A.filter(s=>V[s.id]&&(V[s.id].m||V[s.id].s||V[s.id].e)).sort((a,b)=>V[b.id].t-V[a.id].t);
   $('bookE').hidden=!!L.length;
-  $('book').replaceChildren(...L.map(s=>{const v=V[s.id],n=el('article','note'),w=PRIZES.includes(v.no);
-   if(v.no)n.append(el('span','no'+(w?' win':''),v.no+'번째 방문'+(w?', 젤리 당첨':'')));
-   if(v.s)n.append(drawing(v.s,s.name+' 학생의 서명'));
+  $('book').replaceChildren(...L.map(s=>{const v=V[s.id],n=el('article','note'),w=!isT(s)&&PRIZES.includes(v.no);
+   if(isT(s))n.append(el('span','no','선생님'));else if(v.no)n.append(el('span','no'+(w?' win':''),v.no+'번째 방문'+(w?', 젤리 당첨':'')));
+   if(v.s)n.append(drawing(v.s,who(s)+'의 서명'));
    if(v.m)n.append(el('p','',v.m));
    const f=el('footer');f.append(el('b','',`${s.c} ${s.name}`),el('span','',(v.e?v.e+', ':'')+hm(v.t)));n.append(f);return n}));
  }
@@ -55,9 +58,9 @@ function render(){
   const q=$('q').value.trim();
   const L=A.filter(s=>V[s.id]&&(s.c+' '+s.name).includes(q)).sort((a,b)=>V[b.id].t-V[a.id].t);
   $('vis').replaceChildren(...(L.length?L.map(s=>{const li=el('li','',`${hm(V[s.id].t)}  ${s.c} ${label(s)} ${s.name}`),b=el('button','btn bad','취소');b.setAttribute('aria-label',s.name+' 방문 취소');
-   b.onclick=()=>{if(confirm(`${s.c} ${label(s)} ${s.name} 학생의 방문 기록과 방명록을 지울까요?`))remove(s.id,()=>say('방문을 취소했어요.'))};li.append(b);return li}):[el('li','',q?'검색 결과가 없어요.':'아직 방문한 학생이 없어요.')]));
+   b.onclick=()=>{if(confirm(`${s.c} ${s.n==null?'':label(s)+' '}${who(s)}의 방문 기록과 방명록을 지울까요?`))remove(s.id,()=>say('방문을 취소했어요.'))};li.append(b);return li}):[el('li','',q?'검색 결과가 없어요.':'아직 방문한 학생이 없어요.')]));
   $('added').replaceChildren(...S.added.map(s=>{const li=el('li','',`${s.c} ${s.name}`),b=el('button','btn bad','빼기');
-   b.onclick=()=>{if(confirm(`${s.name} 학생을 명단에서 뺄까요? 방문 기록도 함께 지워집니다.`))remove(s.id,()=>{safe(d=>{d.added=d.added.filter(a=>a.id!==s.id)});render()})};li.append(b);return li}));
+   b.onclick=()=>{if(confirm(`${who(s)}을 명단에서 뺄까요? 방문 기록도 함께 지워집니다.`))remove(s.id,()=>{safe(d=>{d.added=d.added.filter(a=>a.id!==s.id)});render()})};li.append(b);return li}));
  }
 }
 
@@ -141,9 +144,9 @@ $('clr').onclick=clearPad;
 $('moods').append(...MOODS.map(m=>{const l=el('label'),i=el('input');i.type='radio';i.name='mood';i.value=m;l.append(i,el('span','',m));return l}));
 function open(s){
  S=load();const v=S.visits[s.id];
- if(v){render();say(`${s.name} 학생은 ${hm(v.t)}에 이미 다녀갔어요. 한 사람당 한 번만 참여할 수 있어요.`);return}
+ if(v){render();say(`${who(s)}은 ${hm(v.t)}에 이미 다녀갔어요. 한 사람당 한 번만 참여할 수 있어요.`);return}
  cur=s;$('signF').reset();clearPad();$('signE').textContent='';
- $('whoC').textContent=`${s.c.replace('-','학년 ')}반 ${label(s)}`;$('who').textContent=s.name+' 학생, 어서 와요!';$('sign').showModal();$('sign').scrollTop=0;
+ $('whoC').textContent=`${s.c.replace('-','학년 ')}반 ${label(s)}`;$('who').textContent=who(s)+', 어서 '+(isT(s)?'오세요!':'와요!');$('sign').showModal();$('sign').scrollTop=0;
 }
 let busy=false;
 function setBusy(b){busy=b;$('go').disabled=$('no').disabled=b;$('go').textContent=b?'저장하는 중…':'방문 도장 찍기'}
@@ -151,20 +154,20 @@ $('no').onclick=()=>{if((ink||$('txt').value.trim())&&!confirm('쓰던 내용은
 $('sign').oncancel=e=>{if(busy)e.preventDefault()};
 $('signF').onsubmit=async e=>{
  e.preventDefault();if(!cur||busy)return;const s=cur;let ok;
- const rec={t:Date.now(),k:'k'+Date.now().toString(36)+Math.random().toString(36).slice(2,12),e:new FormData($('signF')).get('mood')||'',m:$('txt').value.trim(),s:ink};
+ const rec={t:Date.now(),k:'k'+Date.now().toString(36)+Math.random().toString(36).slice(2,12),e:new FormData($('signF')).get('mood')||'',m:$('txt').value.trim(),s:ink,...(isT(s)?{no:teacherNo(S)}:{})};
  try{ok=change(d=>{if(d.visits[s.id])return false;d.visits[s.id]={...rec,p:1}})}
  catch(x){$('signE').textContent='기록을 저장하지 못했어요. 선생님께 알려 주세요.';return}
  if(ok){setBusy(true);try{await call('sync')}catch(x){
   // 시트에 한 번도 연결된 적 없는 기기는 스스로 순번을 매겨 선물 안내를 하고, 연결되면 그 순번으로 올린다
   safe(d=>{const v=d.visits[s.id];if(d.ok||!v||v.no)return false;v.no=freeNo(d)})}setBusy(false);S=load();ok=S.visits[s.id]?.k===rec.k}
  cur=null;$('sign').close();if(!ready)return;
- if(!ok){S=load();render();say(s.name+' 학생은 이미 다녀갔어요.');return}
+ if(!ok){S=load();render();say(who(s)+'은 이미 다녀갔어요.');return}
  render();done(s,S.visits[s.id].no);
 };
 function done(s,no){const win=PRIZES.includes(no);
  $('okDlg').classList.toggle('win',win);$('okS').hidden=win;$('okJ').toggleAttribute('hidden',!win);
- $('okT').textContent=win?`축하해요! ${no}번째 방문자예요`:s.name+' 학생, 고마워요!';
- $('okP').textContent=win?`${s.name} 학생, 이 화면을 선생님께 보여 주고 젤리를 받아 가세요.`:no?no+'번째 방문자로 기록했어요.':'이 기기에 저장했어요. 인터넷이 연결되면 순번이 정해져요.';
+ $('okT').textContent=win?`축하해요! ${no}번째 방문자예요`:who(s)+', '+(isT(s)?'고맙습니다!':'고마워요!');
+ $('okP').textContent=win?`${s.name} 학생, 이 화면을 선생님께 보여 주고 젤리를 받아 가세요.`:isT(s)?'방명록을 남겼어요.':no?no+'번째 방문자로 기록했어요.':'이 기기에 저장했어요. 인터넷이 연결되면 순번이 정해져요.';
  $('okB').textContent=win?'젤리 받았어요':'다음 친구에게 넘기기';
  $('okDlg').showModal();$('okB').focus();clearTimeout(okTimer);if(!win)okTimer=setTimeout(()=>$('okDlg').close(),5000)}
 $('okB').onclick=()=>$('okDlg').close();$('okDlg').onclose=()=>clearTimeout(okTimer);
@@ -183,7 +186,7 @@ const stampName=()=>{const d=new Date();return `${d.getFullYear()}${p2(d.getMont
 function save(name,text,type){const a=el('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
 $('csv').onclick=()=>{S=load();
  const q=v=>{v=String(v??'');if(/^[=+\-@\t\r]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'};
- const rows=[['순번','선물','학년','반','번호','이름','방문','방문 시각','소감','한마디'],...all().map(s=>{const v=S.visits[s.id],[g,c]=s.c.split('-');return[v?.no,PRIZES.includes(v?.no)?'젤리':'',g,c,s.n??'추가',s.name,v?'O':'',v?full(v.t):'',v?.e,v?.m]})];
+ const rows=[['순번','선물','학년','반','번호','이름','방문','방문 시각','소감','한마디'],...all().map(s=>{const v=S.visits[s.id],[g,c]=s.c.split('-');return[isT(s)?'':v?.no,!isT(s)&&PRIZES.includes(v?.no)?'젤리':'',g,c,s.n??(isT(s)?'선생님':'추가'),s.name,v?'O':'',v?full(v.t):'',v?.e,v?.m]})];
  save(`부스방문기록_${stampName()}.csv`,'\ufeff'+rows.map(r=>r.map(q).join(',')).join('\r\n'),'text/csv;charset=utf-8')};
 $('bak').onclick=()=>{S=load();save(`부스백업_${stampName()}.json`,JSON.stringify({app:KEY,added:S.added,visits:S.visits}),'application/json')};
 $('res').onclick=()=>$('file').click();
@@ -196,8 +199,8 @@ $('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)r
    const x=clean(v);if(!x.no||Object.values(d.visits).some(y=>y.no===x.no))x.no=freeNo(d);x.p=1;d.visits[id]=x}
  })){render();say(`백업을 합쳤어요. 새 방문 기록 ${n}명.`);tick()}};
 $('addF').onsubmit=e=>{e.preventDefault();const name=$('addN').value.trim(),c=$('addC').value;if(!name)return;
- if(people(c).some(s=>s.name===name)&&!confirm(`${c}에 ${name} 학생이 이미 있어요. 그래도 추가할까요?`))return;
- if(safe(d=>{d.added.push({id:c+'-x'+Date.now(),c,n:null,name})})){$('addN').value='';render();say(`${c}에 ${name} 학생을 추가했어요.`)}};
+ if(people(c).some(s=>s.name===name)&&!confirm(`${c}에 ${who({n:null,name})}이 이미 있어요. 그래도 추가할까요?`))return;
+ if(safe(d=>{d.added.push({id:c+'-x'+Date.now(),c,n:null,name})})){$('addN').value='';render();say(`${c}에 ${who({n:null,name})}을 추가했어요.`)}};
 $('nameF').onsubmit=e=>{e.preventDefault();const v=$('nameI').value.trim();if(v&&safe(d=>{d.booth=v})){render();say('부스 이름을 바꿨어요.')}};
 $('rstF').onsubmit=e=>{e.preventDefault();if($('rstI').value.trim()!=='초기화'){say('‘초기화’라고 정확히 적어 주세요.');return} if(!confirm('모든 기기와 구글시트의 방문 기록을 비울까요?'))return;
  call('reset').then(()=>{$('rstI').value='';render();say('방문 기록을 모두 지웠어요.')},x=>say('초기화하지 못했어요. '+x.message))};
