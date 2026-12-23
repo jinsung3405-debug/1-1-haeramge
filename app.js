@@ -48,7 +48,9 @@ function render(){
    if(isT(s))n.append(el('span','no','선생님'));else if(v.no)n.append(el('span','no'+(w?' win':''),v.no+'번째 방문'+(w?', 젤리 당첨':'')));
    if(v.s)n.append(drawing(v.s,who(s)+'의 서명'));
    if(v.m)n.append(el('p','',v.m));
-   const f=el('footer');f.append(el('b','',s.c===TC?s.name:`${s.c} ${s.name}`),el('span','',(v.e?v.e+', ':'')+hm(v.t)));n.append(f);return n}));
+   const f=el('footer');f.append(el('b','',s.c===TC?s.name:`${s.c} ${s.name}`),el('span','',(v.e?v.e+', ':'')+hm(v.t)));n.append(f);
+   const a=el('div','own'),x=el('button','','수정'),y=el('button','','삭제');x.setAttribute('aria-label',who(s)+' 방명록 수정');y.setAttribute('aria-label',who(s)+' 방명록 삭제');
+   x.onclick=()=>pin(()=>open(s,true));y.onclick=()=>pin(()=>erase(s));a.append(x,y);n.append(a);return n}));
  }
  const pend=Object.values(V).filter(v=>v.p).length;
  $('wait').hidden=!pend;$('wait').textContent=`구글시트로 보내는 중인 기록 ${pend}건 (이 기기에는 저장됨)`;
@@ -59,7 +61,7 @@ function render(){
   const q=$('q').value.trim();
   const L=A.filter(s=>V[s.id]&&(s.c+' '+s.name).includes(q)).sort((a,b)=>V[b.id].t-V[a.id].t);
   $('vis').replaceChildren(...(L.length?L.map(s=>{const li=el('li','',`${hm(V[s.id].t)}  ${tag(s)}`),b=el('button','btn bad','취소');b.setAttribute('aria-label',s.name+' 방문 취소');
-   b.onclick=()=>{if(confirm(`${s.c===TC?'':s.c+' '}${s.n==null?'':label(s)+' '}${who(s)}의 방문 기록과 방명록을 지울까요?`))remove(s.id,()=>say('방문을 취소했어요.'))};li.append(b);return li}):[el('li','',q?'검색 결과가 없어요.':'아직 방문한 학생이 없어요.')]));
+   b.onclick=()=>{if(confirm(`${s.c===TC?'':s.c+' '}${s.n==null?'':label(s)+' '}${who(s)}의 방문 기록과 방명록을 지울까요?`))remove(s.id,()=>say('방문을 취소했어요.'))};const c=el('button','btn','수정');c.setAttribute('aria-label',s.name+' 방명록 수정');c.onclick=()=>open(s,true);const r=el('span','two');r.append(c,b);li.append(r);return li}):[el('li','',q?'검색 결과가 없어요.':'아직 방문한 학생이 없어요.')]));
   const T=A.filter(s=>isT(s)&&V[s.id]).length;$('tchS').textContent=T?`지금까지 ${T}건 남겼습니다.`:'아직 남긴 글이 없습니다.';$('tchD').disabled=!T;
   $('added').replaceChildren(...S.added.filter(a=>!isT(a)).map(s=>{const li=el('li','',`${s.c} ${s.name}`),b=el('button','btn bad','빼기');
    b.onclick=()=>{if(confirm(`${who(s)}을 명단에서 뺄까요? 방문 기록도 함께 지워집니다.`))remove(s.id,()=>{safe(d=>{d.added=d.added.filter(a=>a.id!==s.id)});render()})};li.append(b);return li}));
@@ -103,22 +105,25 @@ function call(op,extra={}){const job=chain.then(()=>run(op,extra));chain=job.cat
 async function run(op,extra){
  if(!ready)return;const d0=load();
  const who=new Map([...Object.keys(ROSTER).flatMap(c=>ROSTER[c].map(([n,name])=>[c+'-'+n,{c,n,name}])),...d0.added.map(a=>[a.id,a])]);
- const sent=op==='sync'?Object.entries(d0.visits).filter(([id,v])=>v.p&&who.has(id)).sort((a,b)=>a[1].t-b[1].t).slice(0,40):[];
+ const sent=op==='edit'?Object.entries(d0.visits).filter(([id,v])=>id===extra.id&&v.ed&&who.has(id)):op==='sync'?Object.entries(d0.visits).filter(([id,v])=>v.p&&!v.ed&&who.has(id)).sort((a,b)=>a[1].t-b[1].t).slice(0,40):[];
+ if(op==='edit'&&!sent.length)return;
  const have=Object.entries(d0.visits).filter(([,v])=>!v.p).map(([id,v])=>id+':'+v.k);
  let j;try{j=await api('sheet','POST',{op,...extra,have,records:sent.map(([id,v])=>{const w=who.get(id);return{id,c:w.c,n:w.n,name:w.name,t:v.t,k:v.k,e:v.e,m:v.m,s:v.s,no:v.no}})})}
  catch(e){netErr=e.message;render();throw e}
  netErr='';lastSync=Date.now();const wins=[];
  change(d=>{const next={};
   for(const r of j.visits){const id=String(r.id),o=d.visits[id];if(!Number.isFinite(r.t))continue;
+   if(o?.ed&&op!=='reset'&&!(op==='edit'&&id===extra.id&&sent[0][1].k===o.k)){next[id]=o;continue} // 아직 보내지 못한 수정본은 옛 기록으로 덮지 않는다
    if(!who.has(id)&&!d.added.some(a=>a.id===id)){if(!ROSTER[r.c]&&r.c!==TC)continue;d.added.push({id,c:r.c,n:null,name:String(r.name||'')})}
    next[id]=clean(o&&o.k===r.k?{...o,no:r.no}:r);
    if(o&&o.p&&!o.no&&o.k===r.k&&PRIZES.includes(r.no))wins.push([id,r.no])}
-  if(op!=='reset')for(const[id,v]of Object.entries(d.visits))if(v.p&&!next[id]&&id!==extra.id)next[id]=v;
+  if(op!=='reset')for(const[id,v]of Object.entries(d.visits))if(v.p&&!next[id]&&!(op==='cancel'&&id===extra.id))next[id]=v;
   d.visits=next;d.ok=true;d.added=d.added.filter(a=>!isT(a)||next[a.id])});
  render();
  if(!$('sign').open)for(const[id,no]of wins){const s=all().find(s=>s.id===id);if(s)say(`${s.c} ${s.name} 학생이 ${no}번째 방문자예요. 젤리를 전해 주세요!`)}
 }
-const sync=()=>call('sync').then(()=>{if(Object.values(S.visits).some(v=>v.p))setTimeout(tick,1000)});
+const sync=()=>call('sync').then(async()=>{for(const[id,v]of Object.entries(S.visits))if(v.ed)await call('edit',{id});
+ if(Object.values(S.visits).some(v=>v.p))setTimeout(tick,1000)});
 let ticking=false;async function tick(){if(ticking||document.hidden||!ready)return;ticking=true;try{await sync()}catch(e){}ticking=false}
 setInterval(tick,15000);addEventListener('online',tick);document.addEventListener('visibilitychange',tick);
 async function remove(id,then){
@@ -138,17 +143,24 @@ function drawing(s,name){const N='http://www.w3.org/2000/svg',g=document.createE
  g.setAttribute('viewBox','0 0 540 210');g.setAttribute('role','img');g.setAttribute('aria-label',name);
  h.setAttribute('d',s.split('.').map(k=>{const a=(k.match(/.{4}/g)||[]).map(q=>parseInt(q.slice(0,2),36)+' '+parseInt(q.slice(2),36));return a.length?'M'+a[0]+'L'+(a.length>1?a.slice(1):a).join('L'):''}).join(''));
  for(const[k,v]of Object.entries({fill:'none',stroke:'currentColor','stroke-width':5,'stroke-linecap':'round','stroke-linejoin':'round'}))h.setAttribute(k,v);g.append(h);return g}
+function redraw(s){clearPad();for(const k of s.split('.').filter(Boolean)){last=null;let p0=null;
+  for(const q of k.match(/.{4}/g)||[]){const p=[parseInt(q.slice(0,2),36),parseInt(q.slice(2),36)];cx.lineWidth=5;cx.lineCap=cx.lineJoin='round';cx.strokeStyle='#2f2f2d';cx.beginPath();cx.moveTo(...(p0||p));cx.lineTo(...p);cx.stroke();p0=p;pts++}}ink=s}
 cv.onpointerdown=e=>{e.preventDefault();cv.setPointerCapture(e.pointerId);last=null;dot(pos(e))};
 cv.onpointermove=e=>{if(last)dot(pos(e))};
 cv.onpointerup=cv.onpointercancel=()=>last=null;
 $('clr').onclick=clearPad;
 
 $('moods').append(...MOODS.map(m=>{const l=el('label'),i=el('input');i.type='radio';i.name='mood';i.value=m;l.append(i,el('span','',m));return l}));
-function open(s){
+let editing=false,first='';
+const draft=()=>JSON.stringify([new FormData($('signF')).get('mood')||'',$('txt').value.trim(),ink]);
+function open(s,edit){
  S=load();const v=S.visits[s.id];
- if(v){render();say(`${who(s)}은 ${hm(v.t)}에 이미 다녀갔어요. 한 사람당 한 번만 참여할 수 있어요.`);return}
- cur=s;$('signF').reset();clearPad();$('signE').textContent='';
- $('whoC').textContent=s.c===TC?'선생님 방명록':`${s.c.replace('-','학년 ')}반 ${label(s)}`;$('who').textContent=who(s)+', 어서 '+(isT(s)?'오세요!':'와요!');$('sign').showModal();$('sign').scrollTop=0;
+ if(edit&&!v){render();say('이미 지워진 방명록이에요.');return}
+ if(v&&!edit){render();say(`${who(s)}은 ${hm(v.t)}에 이미 다녀갔어요. 한 사람당 한 번만 참여할 수 있어요.`);return}
+ cur=s;editing=!!edit;$('signF').reset();clearPad();
+ if(edit){$('txt').value=v.m||'';if(v.s)redraw(v.s);for(const i of document.querySelectorAll('[name=mood]'))i.checked=i.value===v.e}
+ first=draft();setBusy(false);$('signE').textContent='';
+ $('whoC').textContent=s.c===TC?'선생님 방명록':`${s.c.replace('-','학년 ')}반 ${label(s)}`;$('who').textContent=edit?who(s)+' 방명록 수정':who(s)+', 어서 '+(isT(s)?'오세요!':'와요!');$('sign').showModal();$('sign').scrollTop=0;
 }
 // 선생님 방명록: 이름만 적으면 바로 쓴다. 시험 삼아 여러 번 써도 된다
 $('tch').onclick=()=>{$('tchF').reset();$('tchW').showModal()};
@@ -158,12 +170,25 @@ $('tchF').onsubmit=e=>{e.preventDefault();const n=$('tchN').value.trim().replace
 $('tchD').onclick=async()=>{const L=all().filter(s=>isT(s)&&S.visits[s.id]);if(!L.length||!confirm(`선생님 방명록 ${L.length}건을 모두 지울까요? 학생 기록은 그대로 남습니다.`))return;
  $('tchD').disabled=true;try{for(const s of L)await call('cancel',{id:s.id});say('선생님 방명록을 모두 지웠어요.')}catch(x){say('지우지 못했어요. '+x.message)}render()};
 let busy=false;
-function setBusy(b){busy=b;$('go').disabled=$('no').disabled=b;$('go').textContent=b?'저장하는 중…':'방문 도장 찍기'}
-$('no').onclick=()=>{if((ink||$('txt').value.trim())&&!confirm('쓰던 내용은 저장되지 않아요. 나갈까요?'))return;$('sign').close()};
+function setBusy(b){busy=b;$('go').disabled=$('no').disabled=b;$('go').textContent=b?'저장하는 중…':editing?'수정한 내용 저장':'방문 도장 찍기'}
+$('no').onclick=()=>{if(draft()!==first&&!confirm('쓰던 내용은 저장되지 않아요. 나갈까요?'))return;$('sign').close()};
 $('sign').oncancel=e=>{if(busy)e.preventDefault()};
+const newK=()=>'k'+Date.now().toString(36)+Math.random().toString(36).slice(2,12);
+// 글만 바꾸고 방문 시각과 순번은 그대로 둔다. 전송에 실패하면 ed 표시로 남아 자동으로 다시 보낸다
+async function rewrite(s,to){let ok;
+ try{ok=change(d=>{const v=d.visits[s.id];if(!v)return false;d.visits[s.id]={...v,...to,k:newK(),p:1,ed:1}})}catch(x){return null}
+ S=load();if(!ok)return'이미 지워진 방명록이에요.';
+ try{await call('edit',{id:s.id})}catch(x){}
+ return S.visits[s.id]?.ed?'이 기기에 저장했어요. 인터넷이 연결되면 구글시트에도 반영돼요.':'방명록을 수정했어요.'}
+async function erase(s){
+ if(isT(s)){if(confirm(`${who(s)}의 방명록을 지울까요?`))remove(s.id,()=>say('방명록을 지웠어요.'));return}
+ if(!confirm(`${who(s)}의 글과 서명을 지울까요? 방문 기록과 순번은 그대로 남습니다.`))return;
+ const r=await rewrite(s,{e:'',m:'',s:''});render();say(r==='방명록을 수정했어요.'?'글을 삭제했어요.':r??'지우지 못했어요.')}
 $('signF').onsubmit=async e=>{
  e.preventDefault();if(!cur||busy)return;const s=cur;let ok;
- const rec={t:Date.now(),k:'k'+Date.now().toString(36)+Math.random().toString(36).slice(2,12),e:new FormData($('signF')).get('mood')||'',m:$('txt').value.trim(),s:ink,...(isT(s)?{no:teacherNo(S)}:{})};
+ if(editing){const[e,m,k]=JSON.parse(draft());setBusy(true);const r=await rewrite(s,{e,m,s:k});setBusy(false);if(r===null){$('signE').textContent='저장하지 못했어요. 선생님께 알려 주세요.';return}
+  cur=null;$('sign').close();if(ready){render();say(r)}return}
+ const rec={t:Date.now(),k:newK(),e:new FormData($('signF')).get('mood')||'',m:$('txt').value.trim(),s:ink,...(isT(s)?{no:teacherNo(S)}:{})};
  try{ok=change(d=>{if(d.visits[s.id])return false;if(s.c===TC)d.added.push(s);d.visits[s.id]={...rec,p:1}})}
  catch(x){$('signE').textContent='기록을 저장하지 못했어요. 선생님께 알려 주세요.';return}
  if(ok){setBusy(true);try{await call('sync')}catch(x){
@@ -171,23 +196,26 @@ $('signF').onsubmit=async e=>{
   safe(d=>{const v=d.visits[s.id];if(d.ok||!v||v.no)return false;v.no=freeNo(d)})}setBusy(false);S=load();ok=S.visits[s.id]?.k===rec.k}
  cur=null;$('sign').close();if(!ready)return;
  if(!ok){S=load();render();say(who(s)+'은 이미 다녀갔어요.');return}
+ if(isT(s))view='book'; // 선생님 메뉴가 열린 채로 패드를 넘기지 않게 한다
  render();done(s,S.visits[s.id].no);
 };
-function done(s,no){const win=PRIZES.includes(no);
+let okWho=null;function done(s,no){okWho=s;const win=PRIZES.includes(no);
  $('okDlg').classList.toggle('win',win);$('okS').hidden=win;$('okJ').toggleAttribute('hidden',!win);
  $('okT').textContent=win?`축하해요! ${no}번째 방문자예요`:who(s)+', '+(isT(s)?'고맙습니다!':'고마워요!');
  $('okP').textContent=win?`${s.name} 학생, 이 화면을 선생님께 보여 주고 젤리를 받아 가세요.`:isT(s)?'방명록을 남겼어요.':no?no+'번째 방문자로 기록했어요.':'이 기기에 저장했어요. 인터넷이 연결되면 순번이 정해져요.';
  $('okB').textContent=win?'젤리 받았어요':'다음 친구에게 넘기기';
  $('okDlg').showModal();$('okB').focus();clearTimeout(okTimer);if(!win)okTimer=setTimeout(()=>$('okDlg').close(),5000)}
 $('okB').onclick=()=>$('okDlg').close();$('okDlg').onclose=()=>clearTimeout(okTimer);
+$('okE').onclick=()=>{$('okDlg').close();if(okWho)open(okWho,true)};
 $('okV').onclick=()=>{$('okDlg').close();view='book';render();scrollTo(0,0)};
 
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
- if(b.dataset.v==='admin'&&view!=='admin'){$('pinG').reset();$('pinE').textContent='';$('pinD').showModal();return}
+ if(b.dataset.v==='admin'&&view!=='admin'){pin(()=>{view='admin';S=load();$('q').value='';$('nameI').value=S.booth;render()});return}
  view=b.dataset.v;S=load();render()});
+let pinThen=null;function pin(fn){pinThen=fn;$('pinG').reset();$('pinE').textContent='';$('pinD').showModal()}
 $('pinX').onclick=()=>$('pinD').close();
 $('pinG').onsubmit=async e=>{e.preventDefault();const g=$('pinGo');g.disabled=true;$('pinE').textContent='';
- try{linkKey=(await api('login','POST',{password:$('pinI').value})).key;$('pinD').close();view='admin';S=load();$('q').value='';$('nameI').value=S.booth;render()}
+ try{linkKey=(await api('login','POST',{password:$('pinI').value})).key;$('pinD').close();const f=pinThen;pinThen=null;f?.()}
  catch(x){$('pinE').textContent=x.message;$('pinI').select()}g.disabled=false};
 $('q').oninput=render;
 
@@ -208,7 +236,7 @@ $('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)r
    const x=clean(v);if(!x.no||Object.values(d.visits).some(y=>y.no===x.no))x.no=id.startsWith('0-0-')?teacherNo(d):freeNo(d);x.p=1;d.visits[id]=x}
  })){render();say(`백업을 합쳤어요. 새 방문 기록 ${n}명.`);tick()}};
 $('addF').onsubmit=e=>{e.preventDefault();const name=$('addN').value.trim(),c=$('addC').value;if(!name)return;
- if(isT({n:null,name})){say('선생님은 체크리스트의 ‘선생님 방명록 쓰기’ 버튼으로 남겨 주세요.');return}
+ if(isT({n:null,name})){say('선생님은 이 화면 위의 ‘선생님 방명록 쓰기’ 버튼으로 남겨 주세요.');return}
  if(people(c).some(s=>s.name===name)&&!confirm(`${c}에 ${who({n:null,name})}이 이미 있어요. 그래도 추가할까요?`))return;
  if(safe(d=>{d.added.push({id:c+'-x'+Date.now(),c,n:null,name})})){$('addN').value='';render();say(`${c}에 ${who({n:null,name})}을 추가했어요.`)}};
 $('nameF').onsubmit=e=>{e.preventDefault();const v=$('nameI').value.trim();if(v&&safe(d=>{d.booth=v})){render();say('부스 이름을 바꿨어요.')}};

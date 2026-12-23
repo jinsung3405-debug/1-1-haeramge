@@ -1,7 +1,7 @@
 import { env, guard, hasRole, send } from './_auth.js';
 
 const SCRIPT = /^https:\/\/script\.google\.com\/macros\/s\/[\w-]{20,}\/exec$/;
-const OPS = { sync: 'device', cancel: 'teacher', reset: 'teacher' };
+const OPS = { sync: 'device', edit: 'device', cancel: 'teacher', reset: 'teacher' };
 
 // 브라우저 대신 구글 앱스스크립트를 호출한다. 학생 화면에는 시트 주소와 암호를 보여 주지 않는다.
 export default guard(async (req, res) => {
@@ -21,6 +21,19 @@ export default guard(async (req, res) => {
 });
 
 async function relay(res, url, payload) {
+  // 앱스스크립트에는 수정 기능이 없어, 지운 뒤 같은 순번으로 다시 올린다
+  if (payload.op === 'edit') {
+    if (!Array.isArray(payload.records) || payload.records.length !== 1 || payload.records[0]?.id !== payload.id)
+      return send(res, 400, { ok: false, error: 'op' });
+    if (!(await ask(res, url, { ...payload, op: 'cancel', records: undefined }))) return;
+    payload = { ...payload, op: 'sync' };
+  }
+  const data = await ask(res, url, payload);
+  if (data) send(res, 200, { ok: true, visits: data.visits });
+}
+
+// 실패하면 오류 응답을 보내고 undefined를 돌려준다
+async function ask(res, url, payload) {
   let data;
   try {
     const r = await fetch(url, {
@@ -32,11 +45,11 @@ async function relay(res, url, payload) {
     data = JSON.parse(await r.text());
   } catch (e) {
     console.error('앱스스크립트 호출 실패:', e.message);
-    return send(res, 502, { ok: false, error: 'sheet' });
+    return void send(res, 502, { ok: false, error: 'sheet' });
   }
   if (!data.ok || !Array.isArray(data.visits)) {
     console.error('앱스스크립트 오류:', data.error);
-    return send(res, 502, { ok: false, error: data.error === 'token' ? 'token' : 'sheet' });
+    return void send(res, 502, { ok: false, error: data.error === 'token' ? 'token' : 'sheet' });
   }
-  send(res, 200, { ok: true, visits: data.visits });
+  return data;
 }
