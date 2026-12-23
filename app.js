@@ -57,6 +57,7 @@ function render(){
  const pend=Object.values(V).filter(v=>v.p).length;
  $('wait').hidden=!pend;$('wait').textContent=`구글시트로 보내는 중인 기록 ${pend}건 (이 기기에는 저장됨)`;
  if(view==='admin'){
+  drawQr();$('shB').hidden=!navigator.share;
   $('goS').hidden=!cfg?.view;if(cfg?.view)$('goS').href=cfg.view;
   $('prz').replaceChildren(...PRIZES.map(n=>{const s=A.find(s=>V[s.id]?.no===n);return el('li','',`${n}번째: ${s?`${s.c} ${label(s)} ${s.name} (${hm(V[s.id].t)})`:'아직 없음'}`)}));
   $('netS').textContent=netErr?`연결이 원활하지 않습니다. ${netErr} 기록은 이 기기에 보관했다가 자동으로 다시 보냅니다.`:`연결되어 있습니다.${lastSync?' 마지막 확인 '+hm(lastSync):''}`;
@@ -94,6 +95,18 @@ function readCfg(raw){
  return{raw:raw.trim(),url:`https://script.google.com/macros/s/${id}/exec`,token,hash,roster,view:docUrl(doc,gid)}}
 async function pwHash(pw,salt){const e=new TextEncoder(),k=await crypto.subtle.importKey('raw',e.encode(pw),'PBKDF2',false,['deriveBits']);
  return[...new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:e.encode(salt),iterations:200000},k,256))].map(x=>x.toString(16).padStart(2,'0')).join('')}
+// 짧은 등록 링크(#p=등록코드): 전용 링크 전체를 등록 코드로 잠가 둔 것. 코드(100비트 가까운 무작위 값)는 저장소에 없다
+const SEALED_PAD='I4APdgHKvOIBQOD5KvNDljtlRtu0dYAD99pKkzKUWfcivvqibGhzKa1IV0vY3fVF4QOBclbLJwMIfnUC4UfuWAIBABrubyyLXJvaq5Mgcrchi00a6WcsoRUYzoDxV6RodI94yH2wY1oEV-hc1CJRCIxHsTnHaYp0TMBZTe4cZUD5NVGgZjpvok_6f38cWmxckjWJv5YbQfop7AkCAWHKaMy9IaEYpQ_bOfmaEbaRKOiX9U5EY9reuuRlEuikMDNTus_anVFbRIQsShmMaMOBEdl84-gzBbzWx1wcjksmC4YdP8qDGmgJuhfHBY3FpLu1ewsw5rfZwDkFJbkZr-eS7Aa2f8TTcjq7kMuDQKtVPo4fKrcdRmPyfjISQQaYPZ05M1K2cMd-6aYa91CGN8GiyP8VOkhYk10DhSEqmxcG-MCA5exBAFcKRjuKHMi65s6qKjPqd14H5X9FmXcynsApJfauj4wZ0izBcMYlPm3B4pTkMLqZDei7qUbx0kj0PtwbR1i750HQkdpjmcJHFRMO_wwKiQLcGemrhhY8jBCyF5ceM8sNwq_zitjKzSQ6SN_2j0TLlgIUXbiA9iAErJIOgjxEO9XSLHmgYz5I9X_IYLceIZGE5RJijJWmAYmn6dlDdl3zuhIT9mRREBUrvG9V4j7gQJSm_cp0B7UHnUOw4r8Hzg1zfvyYU78Te5CUMzf4ZZWZKY-dKGx9ZXD_NKhl08JvRtgXtKHw8g2-Bcf7rYNEIobEexEuV4E5R9Q8UdlcCgpysrzyY9XA0RFm2LlG_Y28AfRV5pi8GKE1w1khAHSivbUQZeWnpJfxC-SDo1ekg79h-9W1JWxSBGAatF_ENt2iWlMLrTTtxHik3KlUzmUvsUoz4gGKY99cLvJ6zNTKAVT0GAlyVaBDOB3ia3WI-gPJqFi-t4jymStjC4lNbEnVyqGK99vnot6_LQ6WpoZWVqoWHDVj_WDejwSUwKJT8QBSh5GmphllhRmaWpOLEs875pBtzrl9Mb42O-aYzFEgUDzXhnEMM2Bs034AJCDup3Oy91STN1viKIMNFUKRZwZIv_99uYdbkU93X45Adhjl4oaVcNMWueMLcRakqBSNmstUxGfDWykMY9upEAjzwH_bz954wsN3PuYt1rrnroLWfRrichC8z2ZIvUGt8ANnbHVS2uuBbWF79G0wnDCoYI3TsQ8WG0BQg_wYw4GgHW8ASqiS5c6-0i_HC9yUcFDzh4LeHHuRNNtD012FC_81VtnLoWlVOnB6t_aqMIS-EEFlMWoxblVuy6bgiD9Bn5uWfrGULTdrleN9Crlwum-YBMbZ3XzEjdB4kBWX2Siq-4MZEv5WgCfz39a5YzkAXXXbVczfBYOxIApWaQqZZeueabRnM9hGAlZYJkGtT0BEKL6vzUf5pbZ8xMt8gaU6USt6qEAdqua8H14i91RetK4d6VKko3kdMoTG-h0HPFYl2SB4YNfaKNd4U-h0AtuQd3XgLV4z4MHnfj3yznN3NU7W7E5ZnaIhxJhdC4kd3rYnkNDgIT0pDlYSL3nu8jMmLn9J6pL4U3r6RTipwr2X4MxA_nhrkOJa37uQHqq115LwirwJUoKyfqGBx1DAH4Nn03EiqyvmNg1kwl_kIL6xtoRzInPCCCvoHNnyDwwl7tQJXgziv84SzSO9spFXKZ0ZHGq5ZRSEdvXjLJAlKEJCckI7eBDUhIcvuswi8PuxQortInBP3_5Rd3xYGlpvwX1NPEVtL3Kz6rowgTKpXM6P7sOojh7sEiKyydkR-ZXxwTEwF-UHxlmcpi8_6OpQirpyF5qJDiAvCTbtGqkxiA3HXGbJMzTwgL3cn8cdbRfx4hzLvz6FtLK9el2c8w2hm2vLgBMT0Qt2OAb7q-O5_ji5vsbwK5OC_sieTE4rN48cgQgBpAK2IDdIcCCK-sIdX0iZVqb_1IvntSUaitQ3MIv5tHTthbNnFRVqrU8xtCHeB5CKl_Cyt70qsJ7ZTZp7-CzThvS-q3gTpbkHNODhmWk5lGvhltMeJvsHhcAjvZs9Jw8mIlcN0HfjZd-d5RTrU7HR6GukaoTcQaXVoc0h8_xTJQazqrGjinkmRo7Hjc0Dvzu08yJNS7XJzFz-0gOtaVhPn_5wMuUEotaMrM1hFQW_ZoWoiwSczHkcHkOz_zvRjDeFN4NXVQL3b9l39R1h_ZRBL8Y7QBW1KcALGnu8loKqqicAM4qoT75pnK-1iwJoFdDHJ52wf3qAdWBqwTBxyH1uVxCnGvZJgf8-H_Ue4UzzLtwUgeCfCoHZzipmtnVhii_eI-a-7MVZM-FwLq-gxf43r8IteO-2dBtH1OqIjkzvrMX5BQa1he1bFg2x9XzwvjB1d_XNkDoUysAlJifbW0FdSDtAkhX9ImtaJPQ9y4aJzNzDfOXC5dTcy-36MojS2zqkBguNTs-Cm8utgRApI_6DuNPrO5q9AmisGrcqvJCkeVahduXbDKwshKX4LUplfpWhLDk1Xx47C-o1KqetTtRJfhDWKSP8T3UUQBUXqWLF9RE3THEBuKKXuLeY180IOtNOkpcuXzSgCcDcqR3q_RKwtWJBmXYL6M3LVQWTjVc3NUfVqScRQr9xZAZ5qNr2twSeBUgnC0VgpzdoPn1AopXNuJ0X2USGZ3EPiuT0UoMcmg6eA0iFrOTpxXJkCoeVLtSt0g5bJ5Mfexvv70OXDDGIpzs-1Sv31LxuMoRZokY0eZ4xUTEB3S_ZOBoEd_idFjElANn13eHLWeL-3crZvqwA07-bbvSkRK3SQzfpHLNxYZAxiDqzjHUpx1GVAgF54W3vfrwNflHnPCGy8pvkQVKC6Eqx7yQ6l5CCP_OqAQd1QcTbchlsK7D2FtKxXh9luF_xJDpw3_Gzp_JBaYcVunRXBYHSoaMhThX63wVQ7uYYYYLNNMso_2g-lnWHcFVtDCZ_taBbEhNHFw';
+// 등록된 기기에서만 풀리는 등록 코드와 QR
+const SEALED_SHARE='fXuSMOpL-xShQXi3iqPdV-GYggf6zHmM_-HcmV4LPxRHMUDzIvzlpjxeADqTVtumAoEQ9UGqjca5q117hsTG-_qY3nYNsxRr6a7cVhMO5C5KRbkk8uvSkfVPUUX1clnIHvYykbFe0rcqH_h2ap30XUfT2hP_-wkgUHpzGi-PhsgrNFVegtdjmYc2EX7rMJJxkUsXgRWSLWy8s7s71kyRgBTNNYeUh4bxMzFgqzs9iljIQJ0SQRC2lqL6uSb48dwVKrkkllVe7TQCTY47pN424XE537ddFtCpZ5A-rv_RFPqEq3TaQoGkk-jJ7i8x2U-1Yzjujz-PQUjqYD12vgZ1e-Z4DOOImJ17xi0yTH7qbSD3qpzpcUZidyGZ2QqIMc8ZM2PNqGdLZjWVtZutqabkhBbJnhw0Li0PlUherTxbNGrf_08BG9PcT-I9u23DFzOaDlEParw8yvwssbb_NQnztTpT8JY7phm6NaGbrEKwI5aO_FGHF4mr5mCstHZmERZlBkgjq6wbgvAoGaDBkP9LIZK1Mq_eHLA-QHzML0E1p5q0Fp97qcOy9LFWK294qi6jEzqQnbNasHQw1Yk0rC6lLWjnxOZzfsjhEi0svTw4Xw8UmqwAYfQgi1dskAoepqdUFPx_jr_E0g4aCkzV_d0FcUndJ0aFSt8Q_ENxt_TG7AFZd83ztCQNfv2MUZUGy-u_dOlP35J8-uBzajGregjhf5TNNyXJuKx5mgD22SObQUT1DO1z6Jn2cTBuNu1oHF45c6YQr9TZu29eIUZDQcMVafZv0f4HJ6A-qBI0EiqfN_ydBth16QGxNl6YinXYBLxe6_R4g2kXfifOc5K3hi5UvHi9_nf2wfc-0xum4PUKvziwmzNCkDw4KQwv-A1OYm7SRFBNen5GWohTtcvCLXyk-qVIALJR05AgoEbIJwsfjuns0in0Sm0VycNUcNalkbiP3wV8V5qxipCXZI5MDhtAiuftFzJZo7ahUkLGI4xCSNia91pFlvOirr_E6v6EDunpvnU44cIEsWZluDK8YSQWEmapN1PqZ6bOYATIpE8rduyG6N-XI86RHGLyOdmaR5MzjFfe2-NPDGuY1ezjI8T8xolEVnzqJq4ts2xByfIMnNWXN_GN3AvkXxmS1JRq0ZoHtswE-E5jwV1C72wMvF3p_z0O4t1yGDpMc_StSIBPp5N0LWsDIOYApYAmWjDST6iXAslhvdUtRV5zpRiozkwvX0xcrdnZoeJBCqG6Wrs_LArSJ-vqITF3CKfh8C8X3WM5QKI3YC_9yiHiQCFMBbfDkFjvgdrLNEGqAJ19E2h7QZ6FWL3rUdZvJj-P-CROvOYs-4RtZ4dvVikywNOLTrOh9MZDjlQKqd-COnb0CJi6uypxHTVD3ae7QOcWmlnwqRzbyoJxd7nKnb0rEyMgvPTm9K4ReXnhOOIKMop2p18xll_Qhicfv1MbKqCIrpDRGSz_znqQu704b1nZLpB5P6xwixjbSHqfn7XTS5jM9VkkoI_gyzQUtnupbvdsBmlZWjySv9GHrf_h-6JUx5U7KdOF2ig1_MgT12Zeq7ir50XJuEFaDkUMt2Ej9pusSF8YYuPq4Hj3uU43fhBbF4rinR6uZ9G9HOST7G4';
+const plain=t=>t.toLowerCase().replace(/[^a-z0-9]/g,'');
+async function useCode(t){let raw;try{raw=await unseal('pad',plain(t),SEALED_PAD)}catch(e){throw Error('등록 코드가 올바르지 않아요. 다시 확인해 주세요.')}useLink(raw)}
+let share=null;
+const shareUrl=()=>location.origin+(share?'/#p='+share.code:cfg?'/#s='+cfg.raw:'/#k='+linkKey);
+function drawQr(){$('qr').hidden=!share;$('shC').hidden=!share;if(!share||$('qr').firstChild)return;
+ const N='http://www.w3.org/2000/svg',R=share.qr.split('\n'),g=document.createElementNS(N,'svg'),h=document.createElementNS(N,'path');
+ g.setAttribute('viewBox',`-4 -4 ${R.length+8} ${R.length+8}`);g.setAttribute('role','img');g.setAttribute('aria-label','태블릿 등록 QR');g.setAttribute('shape-rendering','crispEdges');
+ h.setAttribute('d',R.flatMap((r,y)=>[...r].map((c,x)=>c==='1'?`M${x} ${y}h1v1h-1z`:'')).join(''));g.append(h);$('qr').append(g);$('shC').textContent='등록 코드: '+share.code}
 function useLink(raw){try{cfg=readCfg(raw)}catch(e){throw Error('부스 링크가 올바르지 않아요. 링크 전체를 다시 복사해 주세요.')}localStorage.setItem(CFG,cfg.raw)}
 async function api(path,method='GET',body){
  if(cfg){
@@ -104,7 +117,7 @@ async function api(path,method='GET',body){
  let r,j;
  try{r=await fetch('/api/'+path,{method,headers:body?{'Content-Type':'application/json'}:{},body:body&&JSON.stringify(body),signal:AbortSignal.timeout(25000)});j=await r.json()}
  catch(e){throw Object.assign(Error('인터넷 연결을 확인해 주세요.'),{code:'net'})}
- if(!j.ok){if(j.error==='auth')lock();throw Object.assign(Error(j.missing?.length?`아직 열리지 않은 기기예요. 선생님이 받은 패드 전용 링크로 열어 주세요.`:ERR[j.error]||'잠시 후 다시 해 주세요.'),{code:j.error})}
+ if(!j.ok){if(j.error==='auth')lock();throw Object.assign(Error(j.missing?.length?`아직 열리지 않은 기기예요. 등록 코드 20자를 적거나 QR을 찍어 주세요.`:ERR[j.error]||'잠시 후 다시 해 주세요.'),{code:j.error})}
  return j}
 function call(op,extra={}){const job=chain.then(()=>run(op,extra));chain=job.catch(()=>{});return job}
 async function run(op,extra){
@@ -252,23 +265,26 @@ addEventListener('storage',e=>{if(e.key===KEY||e.key===null){S=load();render()}}
 
 // 기기 잠금: 로그인하기 전에는 명단을 받지도, 그리지도 않는다
 function show(on){for(const i of['nav','count'])$(i).hidden=!on;$('lock').hidden=on;if(!on)for(const i of['v-list','v-book','v-admin'])$(i).hidden=true}
-function lock(){ready=false;ROSTER={};HOME={};for(const i of['names','classes','book','vis','added','prz'])$(i).replaceChildren();
+function lock(){ready=false;ROSTER={};HOME={};share=null;$('qr').replaceChildren();$('shC').textContent='';for(const i of['names','classes','book','vis','added','prz'])$(i).replaceChildren();
  for(const i of['sign','pinD','okDlg','tchW'])if($(i).open)$(i).close();show(false);$('lockI').focus()}
 async function start(){const j=await api('roster');if(cfg&&!cfg.view)cfg.view=await oldView(cfg.token).catch(()=>'');
+ share=cfg?await unseal('share',cfg.token,SEALED_SHARE).then(JSON.parse).catch(()=>null):null;
  HOME=cfg?await unseal('hr',cfg.token,SEALED_HOME).then(JSON.parse).catch(()=>({})):{};ROSTER=j.roster;cls=ROSTER[cls]?cls:Object.keys(ROSTER)[0];
  $('addC').replaceChildren(...Object.keys(ROSTER).map(c=>new Option(c,c)));view='list';ready=true;S=load();show(true);render();tick()}
 $('lockF').onsubmit=async e=>{e.preventDefault();$('lockE').textContent='';$('lockB').disabled=true;
- try{const t=$('lockI').value,i=t.indexOf('#s=');if(i>=0)useLink(t.slice(i+3));else await api('login','POST',{password:t});$('lockI').value='';await start()}catch(x){$('lockE').textContent=x.message}$('lockB').disabled=false};
+ try{const t=$('lockI').value,i=t.indexOf('#s=');const j=t.indexOf('#p=');if(i>=0)useLink(t.slice(i+3));else if(j>=0||plain(t).length===20)await useCode(j>=0?t.slice(j+3):t);else await api('login','POST',{password:t});$('lockI').value='';await start()}catch(x){$('lockE').textContent=x.message}$('lockB').disabled=false};
 $('out').onclick=async()=>{const n=Object.values(S.visits).filter(v=>v.p).length;
- if(!confirm(n?`아직 구글시트로 보내지 못한 기록이 ${n}건 있습니다. 그래도 잠글까요?`:cfg?'이 기기에서 명단을 지우고 잠글까요? 다시 열려면 패드 전용 링크가 필요해요.':'이 기기를 잠글까요?'))return;
+ if(!confirm(n?`아직 구글시트로 보내지 못한 기록이 ${n}건 있습니다. 그래도 잠글까요?`:cfg?'이 기기에서 명단을 지우고 잠글까요? 다시 열려면 등록 QR이나 코드가 필요해요.':'이 기기를 잠글까요?'))return;
  try{await api('login','DELETE');if(!n)localStorage.removeItem(KEY);lock()}catch(x){say(x.message)}};
 S=load();title();
-$('linkB').onclick=async()=>{const u=location.origin+(cfg?'/#s='+cfg.raw:'/#k='+linkKey);try{await navigator.clipboard.writeText(u);say('부스 링크를 복사했어요.')}catch(e){prompt('이 링크를 복사하세요.',u)}};
+$('shB').onclick=()=>navigator.share({title:'방명록 태블릿 등록',url:shareUrl()}).catch(()=>{});
+$('linkB').onclick=async()=>{const u=shareUrl();try{await navigator.clipboard.writeText(u);say('등록 링크를 복사했어요.')}catch(e){prompt('이 링크를 복사하세요.',u)}};
 // 부스 링크(#k=열쇠)로 들어오면 비밀번호 없이 연다. 학생이 열쇠를 옮겨 적지 못하게 주소창에서는 바로 지운다
 async function boot(){const h=location.hash,k=new URLSearchParams(h.slice(1)).get('k');
  if(h.startsWith('#s=')){history.replaceState(null,'','/');useLink(h.slice(3))}
+ else if(h.startsWith('#p=')){history.replaceState(null,'','/');await useCode(decodeURIComponent(h.slice(3)))}
  else if(!k&&localStorage.getItem(CFG))useLink(localStorage.getItem(CFG));
  if(k){history.replaceState(null,'','/');await api('login','POST',{key:k}).catch(x=>{throw x.code==='password'?Error('부스 링크가 올바르지 않아요.'):x})}
  await start()}
-addEventListener('hashchange',()=>{if(/^#[ks]=/.test(location.hash))location.reload()});
+addEventListener('hashchange',()=>{if(/^#[ksp]=/.test(location.hash))location.reload()});
 boot().catch(x=>{lock();if(x.code!=='auth')$('lockE').textContent=x.message});
