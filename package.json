@@ -1,0 +1,6 @@
+{
+  "name": "1-1-haeramge",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=20" }
+}
