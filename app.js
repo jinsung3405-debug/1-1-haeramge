@@ -49,6 +49,7 @@ function render(){
  const pend=Object.values(V).filter(v=>v.p).length;
  $('wait').hidden=!pend;$('wait').textContent=`구글시트로 보내는 중인 기록 ${pend}건 (이 기기에는 저장됨)`;
  if(view==='admin'){
+  $('goS').hidden=!cfg?.view;if(cfg?.view)$('goS').href=cfg.view;
   $('prz').replaceChildren(...PRIZES.map(n=>{const s=A.find(s=>V[s.id]?.no===n);return el('li','',`${n}번째: ${s?`${s.c} ${label(s)} ${s.name} (${hm(V[s.id].t)})`:'아직 없음'}`)}));
   $('netS').textContent=netErr?`연결이 원활하지 않습니다. ${netErr} 기록은 이 기기에 보관했다가 자동으로 다시 보냅니다.`:`연결되어 있습니다.${lastSync?' 마지막 확인 '+hm(lastSync):''}`;
   const q=$('q').value.trim();
@@ -65,15 +66,15 @@ let netErr='',lastSync=0,chain=Promise.resolve();
 const clean=v=>({t:v.t,k:String(v.k||'t'+v.t).slice(0,40),e:String(v.e||'').slice(0,20),m:String(v.m||'').slice(0,60),s:/^[0-9a-z.]{0,16000}$/.test(v.s||'')?v.s||'':'',...(Number.isInteger(v.no)&&v.no>0?{no:v.no}:{})});
 const ERR={sheet:'앱스스크립트가 응답하지 않습니다. 배포 주소와 액세스 권한(모든 사용자)을 확인해 주세요.',token:'SHEET_TOKEN과 앱스스크립트의 TOKEN이 다릅니다.',config:'Vercel 환경변수를 확인해 주세요.',teacher:'선생님 확인 시간이 지났습니다. 선생님 메뉴에 다시 들어가 주세요.',auth:'기기가 잠겼습니다.',password:'비밀번호가 맞지 않아요.'};
 // 패드 전용 링크(#s=설정): 명단과 시트 정보를 링크에서 읽어 이 기기에만 둔다. # 뒤의 내용은 접속만으로는 서버에 전송되지 않는다.
-// 형식: 1.시트ID.시트암호.비밀번호해시.반목록.글자표.이름 (글자표와 이름은 base64url)
+// 형식: 1.시트ID.시트암호.비밀번호해시.반목록.글자표.이름.시트파일ID.탭ID (글자표와 이름은 base64url, 마지막 둘은 생략 가능)
 const CFG=KEY+'-link';let cfg=null;
 const unb=t=>Uint8Array.from(atob(t.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
 function readCfg(raw){
- const[v,id,token,hash,cl,ab,nm]=raw.trim().split('.');if(v!=='1'||!/^[\w-]{20,}$/.test(id)||!token||!/^[0-9a-f]{64}$/.test(hash)||!nm)throw 0;
+ const[v,id,token,hash,cl,ab,nm,doc,gid]=raw.trim().split('.');if(v!=='1'||!/^[\w-]{20,}$/.test(id)||!token||!/^[0-9a-f]{64}$/.test(hash)||!nm)throw 0;
  const abc=[...new TextDecoder().decode(unb(ab))],roster={},keys=cl.split(',');let k=0,n=1,name='';
  for(const x of unb(nm)){if(x>1){if(!abc[x-2])throw 0;name+=abc[x-2]}else if(x===1){if(name)(roster[keys[k]]??=[]).push([n,name]);n++;name=''}else{k++;n=1}}
  if(k!==keys.length||Object.keys(roster).length!==k)throw 0;
- return{raw:raw.trim(),url:`https://script.google.com/macros/s/${id}/exec`,token,hash,roster}}
+ return{raw:raw.trim(),url:`https://script.google.com/macros/s/${id}/exec`,token,hash,roster,view:/^[\w-]{20,}$/.test(doc||'')?`https://docs.google.com/spreadsheets/d/${doc}/edit#gid=${/^\d+$/.test(gid)?gid:0}`:''}}
 async function pwHash(pw,salt){const e=new TextEncoder(),k=await crypto.subtle.importKey('raw',e.encode(pw),'PBKDF2',false,['deriveBits']);
  return[...new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:e.encode(salt),iterations:200000},k,256))].map(x=>x.toString(16).padStart(2,'0')).join('')}
 function useLink(raw){try{cfg=readCfg(raw)}catch(e){throw Error('부스 링크가 올바르지 않아요. 링크 전체를 다시 복사해 주세요.')}localStorage.setItem(CFG,cfg.raw)}

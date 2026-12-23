@@ -54,6 +54,7 @@ h2{font-size:27px;line-height:1.25;letter-spacing:-.02em}
 .st.done .box{background:var(--red2);color:#fff}.st.done .box svg{display:block}
 @media(hover:hover){.st:not(.done):hover{background:var(--mint)}nav button:not([aria-pressed=true]):hover{background:var(--mint)}}
 .btn{border:var(--bw);background:#fff;border-radius:99px;min-height:48px;padding:7px 20px;font-size:17px}
+.btn[hidden]{display:none}a.btn:not([hidden]){display:inline-flex;align-items:center;text-decoration:none}
 .btn.main{background:var(--red2);color:#fff}
 .btn.bad{background:var(--p)}
 dialog{border:5px solid var(--k);border-radius:36px;padding:24px;width:min(600px,calc(100vw - 24px));max-height:calc(100dvh - 24px);margin:auto;color:var(--k);background:var(--mint);overflow:auto}
