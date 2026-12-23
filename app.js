@@ -64,11 +64,29 @@ function render(){
 let netErr='',lastSync=0,chain=Promise.resolve();
 const clean=v=>({t:v.t,k:String(v.k||'t'+v.t).slice(0,40),e:String(v.e||'').slice(0,20),m:String(v.m||'').slice(0,60),s:/^[0-9a-z.]{0,16000}$/.test(v.s||'')?v.s||'':'',...(Number.isInteger(v.no)&&v.no>0?{no:v.no}:{})});
 const ERR={sheet:'앱스스크립트가 응답하지 않습니다. 배포 주소와 액세스 권한(모든 사용자)을 확인해 주세요.',token:'SHEET_TOKEN과 앱스스크립트의 TOKEN이 다릅니다.',config:'Vercel 환경변수를 확인해 주세요.',teacher:'선생님 확인 시간이 지났습니다. 선생님 메뉴에 다시 들어가 주세요.',auth:'기기가 잠겼습니다.',password:'비밀번호가 맞지 않아요.'};
+// 패드 전용 링크(#s=설정): 명단과 시트 정보를 링크에서 읽어 이 기기에만 둔다. # 뒤의 내용은 접속만으로는 서버에 전송되지 않는다.
+// 형식: 1.시트ID.시트암호.비밀번호해시.반목록.글자표.이름 (글자표와 이름은 base64url)
+const CFG=KEY+'-link';let cfg=null;
+const unb=t=>Uint8Array.from(atob(t.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+function readCfg(raw){
+ const[v,id,token,hash,cl,ab,nm]=raw.trim().split('.');if(v!=='1'||!/^[\w-]{20,}$/.test(id)||!token||!/^[0-9a-f]{64}$/.test(hash)||!nm)throw 0;
+ const abc=[...new TextDecoder().decode(unb(ab))],roster={},keys=cl.split(',');let k=0,n=1,name='';
+ for(const x of unb(nm)){if(x>1){if(!abc[x-2])throw 0;name+=abc[x-2]}else if(x===1){if(name)(roster[keys[k]]??=[]).push([n,name]);n++;name=''}else{k++;n=1}}
+ if(k!==keys.length||Object.keys(roster).length!==k)throw 0;
+ return{raw:raw.trim(),url:`https://script.google.com/macros/s/${id}/exec`,token,hash,roster}}
+async function pwHash(pw,salt){const e=new TextEncoder(),k=await crypto.subtle.importKey('raw',e.encode(pw),'PBKDF2',false,['deriveBits']);
+ return[...new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:e.encode(salt),iterations:200000},k,256))].map(x=>x.toString(16).padStart(2,'0')).join('')}
+function useLink(raw){try{cfg=readCfg(raw)}catch(e){throw Error('부스 링크가 올바르지 않아요. 링크 전체를 다시 복사해 주세요.')}localStorage.setItem(CFG,cfg.raw)}
 async function api(path,method='GET',body){
+ if(cfg){
+  if(path==='roster')return{ok:true,roster:cfg.roster};
+  if(path==='login'&&method==='DELETE'){localStorage.removeItem(CFG);cfg=null;return{ok:true}}
+  if(path==='login'){if(await pwHash(body.password||'',cfg.token)!==cfg.hash)throw Object.assign(Error(ERR.password),{code:'password'});return{ok:true}}
+  if(path==='sheet')body={...body,sheet:{url:cfg.url,token:cfg.token}}}
  let r,j;
  try{r=await fetch('/api/'+path,{method,headers:body?{'Content-Type':'application/json'}:{},body:body&&JSON.stringify(body),signal:AbortSignal.timeout(25000)});j=await r.json()}
  catch(e){throw Object.assign(Error('인터넷 연결을 확인해 주세요.'),{code:'net'})}
- if(!j.ok){if(j.error==='auth')lock();throw Object.assign(Error(j.missing?.length?`Vercel 환경변수가 없습니다: ${j.missing.join(', ')}`:ERR[j.error]||'잠시 후 다시 해 주세요.'),{code:j.error})}
+ if(!j.ok){if(j.error==='auth')lock();throw Object.assign(Error(j.missing?.length?`아직 열리지 않은 기기예요. 선생님이 받은 패드 전용 링크로 열어 주세요.`:ERR[j.error]||'잠시 후 다시 해 주세요.'),{code:j.error})}
  return j}
 function call(op,extra={}){const job=chain.then(()=>run(op,extra));chain=job.catch(()=>{});return job}
 async function run(op,extra){
@@ -187,15 +205,17 @@ function lock(){ready=false;ROSTER={};for(const i of['names','classes','book','v
 async function start(){const j=await api('roster');ROSTER=j.roster;cls=ROSTER[cls]?cls:Object.keys(ROSTER)[0];
  $('addC').replaceChildren(...Object.keys(ROSTER).map(c=>new Option(c,c)));view='list';ready=true;S=load();show(true);render();tick()}
 $('lockF').onsubmit=async e=>{e.preventDefault();$('lockE').textContent='';$('lockB').disabled=true;
- try{await api('login','POST',{password:$('lockI').value});$('lockI').value='';await start()}catch(x){$('lockE').textContent=x.message}$('lockB').disabled=false};
+ try{const t=$('lockI').value,i=t.indexOf('#s=');if(i>=0)useLink(t.slice(i+3));else await api('login','POST',{password:t});$('lockI').value='';await start()}catch(x){$('lockE').textContent=x.message}$('lockB').disabled=false};
 $('out').onclick=async()=>{const n=Object.values(S.visits).filter(v=>v.p).length;
- if(!confirm(n?`아직 구글시트로 보내지 못한 기록이 ${n}건 있습니다. 그래도 잠글까요?`:'이 기기를 잠글까요?'))return;
+ if(!confirm(n?`아직 구글시트로 보내지 못한 기록이 ${n}건 있습니다. 그래도 잠글까요?`:cfg?'이 기기에서 명단을 지우고 잠글까요? 다시 열려면 패드 전용 링크가 필요해요.':'이 기기를 잠글까요?'))return;
  try{await api('login','DELETE');if(!n)localStorage.removeItem(KEY);lock()}catch(x){say(x.message)}};
 S=load();title();
-$('linkB').onclick=async()=>{const u=location.origin+'/#k='+linkKey;try{await navigator.clipboard.writeText(u);say('부스 링크를 복사했어요.')}catch(e){prompt('이 링크를 복사하세요.',u)}};
+$('linkB').onclick=async()=>{const u=location.origin+(cfg?'/#s='+cfg.raw:'/#k='+linkKey);try{await navigator.clipboard.writeText(u);say('부스 링크를 복사했어요.')}catch(e){prompt('이 링크를 복사하세요.',u)}};
 // 부스 링크(#k=열쇠)로 들어오면 비밀번호 없이 연다. 학생이 열쇠를 옮겨 적지 못하게 주소창에서는 바로 지운다
-async function boot(){const k=new URLSearchParams(location.hash.slice(1)).get('k');
+async function boot(){const h=location.hash,k=new URLSearchParams(h.slice(1)).get('k');
+ if(h.startsWith('#s=')){history.replaceState(null,'','/');useLink(h.slice(3))}
+ else if(!k&&localStorage.getItem(CFG))useLink(localStorage.getItem(CFG));
  if(k){history.replaceState(null,'','/');await api('login','POST',{key:k}).catch(x=>{throw x.code==='password'?Error('부스 링크가 올바르지 않아요.'):x})}
  await start()}
-addEventListener('hashchange',()=>{if(location.hash.startsWith('#k='))location.reload()});
+addEventListener('hashchange',()=>{if(/^#[ks]=/.test(location.hash))location.reload()});
 boot().catch(x=>{lock();if(x.code!=='auth')$('lockE').textContent=x.message});
