@@ -1,6 +1,6 @@
 import { createHmac, createHash, timingSafeEqual } from 'node:crypto';
 
-const DEVICE_SEC = 60 * 60 * 24 * 7; // 기기 잠금 해제 유지: 7일
+const DEVICE_SEC = 60 * 60 * 24 * 30; // 부스 링크로 연 기기 유지: 30일
 const TEACHER_SEC = 60 * 30; // 선생님 권한 유지: 30분
 
 const sha = (s) => createHash('sha256').update(String(s)).digest();
@@ -16,12 +16,16 @@ export function env(name) {
 const sign = (text) =>
   createHmac('sha256', `${env('SHEET_TOKEN')}:${env('TEACHER_PASSWORD')}`).update(text).digest('hex');
 
+// 부스 링크에 넣는 열쇠. 선생님 비밀번호와 별개이며, 이것만으로는 취소나 초기화를 할 수 없다
+export const boothKey = () => createHmac('sha256', env('SHEET_TOKEN')).update('booth-link').digest('hex').slice(0, 32);
+export const checkBoothKey = (key) => same(key ?? '', boothKey());
 export const checkPassword = (pw) => same(pw ?? '', env('TEACHER_PASSWORD'));
 
 function cookie(role, sec) {
   const exp = Date.now() + sec * 1000;
   return `booth_${role}=${exp}.${sign(`${role}.${exp}`)}; Path=/; Max-Age=${sec}; HttpOnly; Secure; SameSite=Strict`;
 }
+export const deviceCookies = () => [cookie('device', DEVICE_SEC)];
 export const loginCookies = () => [cookie('device', DEVICE_SEC), cookie('teacher', TEACHER_SEC)];
 export const logoutCookies = () =>
   ['device', 'teacher'].map((r) => `booth_${r}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Strict`);

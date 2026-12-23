@@ -31,7 +31,7 @@
  <button data-v="list">체크리스트</button><button data-v="book">방명록</button><button data-v="admin">선생님</button>
 </nav>
 <main>
- <section class="lock" id="lock" hidden><h2>부스 기기 열기</h2><p class="hint">선생님 비밀번호를 입력하면 명단이 열려요.</p>
+ <section class="lock" id="lock" hidden><h2>부스 링크로 열어 주세요</h2><p class="hint">부스 전용 링크로 접속하면 바로 시작돼요. 링크가 없으면 선생님 비밀번호로도 열 수 있어요.</p>
   <form id="lockF"><input id="lockI" type="password" aria-label="선생님 비밀번호" autocomplete="current-password" autocapitalize="none"><p class="err" id="lockE" role="alert"></p><button class="btn main" id="lockB">열기</button></form></section>
  <section id="v-list" hidden>
   <div class="classes" id="classes"></div>
@@ -48,6 +48,7 @@
     <h3 style="margin-top:26px">백업과 합치기</h3><p>백업 파일에는 서명도 들어 있어요. 다른 기기의 백업을 불러오면 기록이 합쳐지고, 겹치는 학생은 먼저 방문한 기록만 남습니다.</p><div class="row"><button class="btn" id="bak">백업 저장</button><button class="btn" id="res">백업 불러오기</button><input type="file" id="file" accept=".json,application/json" hidden></div></div>
    <div><h3>명단에 학생 추가</h3><p>전입생처럼 명렬표에 없는 학생을 넣습니다.</p><form class="inl" id="addF"><select id="addC" aria-label="반" style="width:90px;flex:none"></select><input id="addN" maxlength="10" placeholder="이름" aria-label="이름" required><button class="btn">추가</button></form><ul class="vis" id="added"></ul>
     <h3 style="margin-top:26px">부스 이름</h3><form class="inl" id="nameF"><input id="nameI" maxlength="30" aria-label="부스 이름" required><button class="btn">저장</button></form>
+    <h3 style="margin-top:26px">부스 링크</h3><p>이 링크로 열면 비밀번호 없이 명단이 바로 나옵니다. 부스 기기에서만 쓰고 공유하지 마세요.</p><button class="btn" id="linkB">부스 링크 복사</button>
     <h3 style="margin-top:26px">기기 잠그기</h3><p>축제가 끝나면 이 기기에서 명단을 볼 수 없게 잠급니다.</p><button class="btn bad" id="out">이 기기 잠그기</button></div>
    <div><h3>전체 초기화</h3><p>연습 기록을 지울 때 쓰세요. 모든 기기와 구글시트의 방문 기록이 비워집니다. 시트 안에 백업 탭은 남습니다. 아래에 ‘초기화’라고 적어야 실행됩니다.</p><form class="inl" id="rstF"><input id="rstI" placeholder="초기화" aria-label="확인 문구" autocomplete="off"><button class="btn bad">모두 지우기</button></form></div>
   </div>

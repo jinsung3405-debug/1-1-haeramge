@@ -1,5 +1,5 @@
 // 명단은 로그인 뒤 서버에서 받는다. 이 파일에는 학생 정보나 암호를 넣지 않는다.
-let ROSTER={},ready=false;
+let ROSTER={},ready=false,linkKey='';
 const PRIZES=[1,11,111];
 const KEY='hope-booth-2026',$=i=>document.getElementById(i),MOODS=['재밌었어요','신기했어요','어려웠어요','또 올래요'];
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
@@ -151,7 +151,7 @@ document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
  view=b.dataset.v;S=load();render()});
 $('pinX').onclick=()=>$('pinD').close();
 $('pinG').onsubmit=async e=>{e.preventDefault();const g=$('pinGo');g.disabled=true;$('pinE').textContent='';
- try{await api('login','POST',{password:$('pinI').value});$('pinD').close();view='admin';S=load();$('q').value='';$('nameI').value=S.booth;render()}
+ try{linkKey=(await api('login','POST',{password:$('pinI').value})).key;$('pinD').close();view='admin';S=load();$('q').value='';$('nameI').value=S.booth;render()}
  catch(x){$('pinE').textContent=x.message;$('pinI').select()}g.disabled=false};
 $('q').oninput=render;
 
@@ -192,4 +192,10 @@ $('out').onclick=async()=>{const n=Object.values(S.visits).filter(v=>v.p).length
  if(!confirm(n?`아직 구글시트로 보내지 못한 기록이 ${n}건 있습니다. 그래도 잠글까요?`:'이 기기를 잠글까요?'))return;
  try{await api('login','DELETE');if(!n)localStorage.removeItem(KEY);lock()}catch(x){say(x.message)}};
 S=load();title();
-start().catch(x=>{lock();if(x.code!=='auth')$('lockE').textContent=x.message});
+$('linkB').onclick=async()=>{const u=location.origin+'/#k='+linkKey;try{await navigator.clipboard.writeText(u);say('부스 링크를 복사했어요.')}catch(e){prompt('이 링크를 복사하세요.',u)}};
+// 부스 링크(#k=열쇠)로 들어오면 비밀번호 없이 연다. 학생이 열쇠를 옮겨 적지 못하게 주소창에서는 바로 지운다
+async function boot(){const k=new URLSearchParams(location.hash.slice(1)).get('k');
+ if(k){history.replaceState(null,'','/');await api('login','POST',{key:k}).catch(x=>{throw x.code==='password'?Error('부스 링크가 올바르지 않아요.'):x})}
+ await start()}
+addEventListener('hashchange',()=>{if(location.hash.startsWith('#k='))location.reload()});
+boot().catch(x=>{lock();if(x.code!=='auth')$('lockE').textContent=x.message});
