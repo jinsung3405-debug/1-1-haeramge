@@ -69,12 +69,17 @@ const ERR={sheet:'앱스스크립트가 응답하지 않습니다. 배포 주소
 // 형식: 1.시트ID.시트암호.비밀번호해시.반목록.글자표.이름.시트파일ID.탭ID (글자표와 이름은 base64url, 마지막 둘은 생략 가능)
 const CFG=KEY+'-link';let cfg=null;
 const unb=t=>Uint8Array.from(atob(t.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+const docUrl=(doc,gid)=>/^[\w-]{20,}$/.test(doc||'')?`https://docs.google.com/spreadsheets/d/${doc}/edit#gid=${/^\d+$/.test(gid)?gid:0}`:'';
+// 시트 파일 주소가 없는 예전 링크로 연 기기용. 링크 안의 시트 암호가 있어야만 풀린다
+const SEALED='jWAywbJay9BSZwZsZpFS_tg5xhNQpEJYGyUA3l4gZCUTWMkQ6e5_hMqOzIQkwcR-U8l_CQ0fbk4rWgdQgXQUUSEQXfx2G65AxBz8pYDdGIqN1A';
+async function oldView(token){const b=unb(SEALED),k=await crypto.subtle.importKey('raw',await crypto.subtle.digest('SHA-256',new TextEncoder().encode('view:'+token)),'AES-GCM',false,['decrypt']);
+ return docUrl(...new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},k,b.slice(12))).split('.'))}
 function readCfg(raw){
  const[v,id,token,hash,cl,ab,nm,doc,gid]=raw.trim().split('.');if(v!=='1'||!/^[\w-]{20,}$/.test(id)||!token||!/^[0-9a-f]{64}$/.test(hash)||!nm)throw 0;
  const abc=[...new TextDecoder().decode(unb(ab))],roster={},keys=cl.split(',');let k=0,n=1,name='';
  for(const x of unb(nm)){if(x>1){if(!abc[x-2])throw 0;name+=abc[x-2]}else if(x===1){if(name)(roster[keys[k]]??=[]).push([n,name]);n++;name=''}else{k++;n=1}}
  if(k!==keys.length||Object.keys(roster).length!==k)throw 0;
- return{raw:raw.trim(),url:`https://script.google.com/macros/s/${id}/exec`,token,hash,roster,view:/^[\w-]{20,}$/.test(doc||'')?`https://docs.google.com/spreadsheets/d/${doc}/edit#gid=${/^\d+$/.test(gid)?gid:0}`:''}}
+ return{raw:raw.trim(),url:`https://script.google.com/macros/s/${id}/exec`,token,hash,roster,view:docUrl(doc,gid)}}
 async function pwHash(pw,salt){const e=new TextEncoder(),k=await crypto.subtle.importKey('raw',e.encode(pw),'PBKDF2',false,['deriveBits']);
  return[...new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:e.encode(salt),iterations:200000},k,256))].map(x=>x.toString(16).padStart(2,'0')).join('')}
 function useLink(raw){try{cfg=readCfg(raw)}catch(e){throw Error('부스 링크가 올바르지 않아요. 링크 전체를 다시 복사해 주세요.')}localStorage.setItem(CFG,cfg.raw)}
@@ -142,7 +147,7 @@ function open(s){
 }
 let busy=false;
 function setBusy(b){busy=b;$('go').disabled=$('no').disabled=b;$('go').textContent=b?'저장하는 중…':'방문 도장 찍기'}
-$('no').onclick=()=>$('sign').close();
+$('no').onclick=()=>{if((ink||$('txt').value.trim())&&!confirm('쓰던 내용은 저장되지 않아요. 나갈까요?'))return;$('sign').close()};
 $('sign').oncancel=e=>{if(busy)e.preventDefault()};
 $('signF').onsubmit=async e=>{
  e.preventDefault();if(!cur||busy)return;const s=cur;let ok;
@@ -203,7 +208,7 @@ addEventListener('storage',e=>{if(e.key===KEY||e.key===null){S=load();render()}}
 function show(on){for(const i of['nav','count'])$(i).hidden=!on;$('lock').hidden=on;if(!on)for(const i of['v-list','v-book','v-admin'])$(i).hidden=true}
 function lock(){ready=false;ROSTER={};for(const i of['names','classes','book','vis','added','prz'])$(i).replaceChildren();
  for(const i of['sign','pinD','okDlg'])if($(i).open)$(i).close();show(false);$('lockI').focus()}
-async function start(){const j=await api('roster');ROSTER=j.roster;cls=ROSTER[cls]?cls:Object.keys(ROSTER)[0];
+async function start(){const j=await api('roster');if(cfg&&!cfg.view)cfg.view=await oldView(cfg.token).catch(()=>'');ROSTER=j.roster;cls=ROSTER[cls]?cls:Object.keys(ROSTER)[0];
  $('addC').replaceChildren(...Object.keys(ROSTER).map(c=>new Option(c,c)));view='list';ready=true;S=load();show(true);render();tick()}
 $('lockF').onsubmit=async e=>{e.preventDefault();$('lockE').textContent='';$('lockB').disabled=true;
  try{const t=$('lockI').value,i=t.indexOf('#s=');if(i>=0)useLink(t.slice(i+3));else await api('login','POST',{password:t});$('lockI').value='';await start()}catch(x){$('lockE').textContent=x.message}$('lockB').disabled=false};
