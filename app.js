@@ -1,5 +1,5 @@
 // 명단은 로그인 뒤 서버에서 받는다. 이 파일에는 학생 정보나 암호를 넣지 않는다.
-let ROSTER={},ready=false,linkKey='';
+let ROSTER={},HOME={},ready=false,linkKey='';
 const PRIZES=[1,11,111];
 const KEY='hope-booth-2026',$=i=>document.getElementById(i),MOODS=['재밌었어요','신기했어요','어려웠어요','또 올래요'];
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
@@ -11,7 +11,9 @@ function load(){const r=localStorage.getItem(KEY),d=r?{...blank(),...JSON.parse(
  Object.values(d.visits).forEach(v=>v.k=v.k||'t'+v.t);return d}
 function change(fn){const d=load();if(fn(d)===false)return false;localStorage.setItem(KEY,JSON.stringify(d));S=d;return true}
 let S,cls='1-1',view='list',cur=null,okTimer,msgTimer;
-const people=c=>[...ROSTER[c].map(([n,name])=>({id:c+'-'+n,c,n,name})),...S.added.filter(a=>a.c===c)];
+// 담임선생님은 반 명단 맨 앞에 나온다
+const homes=c=>(HOME[c]||[]).map((name,i)=>({id:`${c}-x${i+1}`,c,n:null,name,home:true}));
+const people=c=>[...homes(c),...ROSTER[c].map(([n,name])=>({id:c+'-'+n,c,n,name})),...S.added.filter(a=>a.c===c&&!homes(c).some(h=>h.id===a.id))];
 const all=()=>[...Object.keys(ROSTER).flatMap(people),...S.added.filter(a=>a.c===TC)];
 const p2=n=>String(n).padStart(2,'0');
 const hm=t=>{const d=new Date(t);return p2(d.getHours())+':'+p2(d.getMinutes())};
@@ -20,7 +22,7 @@ const full=t=>{const d=new Date(t);return `${d.getFullYear()}-${p2(d.getMonth()+
 const TC='선생님',tag=s=>s.c===TC?s.name:`${s.c} ${label(s)} ${s.name}`;
 const isT=s=>s.n==null&&/선생님$/.test(s.name),who=s=>isT(s)?s.name:s.name+' 학생';
 const teacherNo=d=>{const u=new Set(Object.values(d.visits).map(v=>v.no)),f=[];for(let n=1001;n<2000;n++)if(!u.has(n))f.push(n);return f[Math.floor(Math.random()*f.length)]};
-const label=s=>isT(s)?'선생님':s.n==null?'추가':s.n+'번';
+const label=s=>s.home?'담임선생님':isT(s)?'선생님':s.n==null?'추가':s.n+'번';
 function say(t){$('msg').textContent=t;$('msg').hidden=false;clearTimeout(msgTimer);msgTimer=setTimeout(()=>$('msg').hidden=true,3500)}
 function safe(fn){try{return change(fn)}catch(e){say('저장하지 못했어요. 선생님께 알려 주세요.');return false}}
 
@@ -36,9 +38,9 @@ function render(){
   $('classes').replaceChildren(...['1','2','3'].map(g=>{const d=el('div');d.append(el('div','grade',g+'학년'));const r=el('div','row');
    Object.keys(ROSTER).filter(c=>c[0]===g).forEach(c=>{const P=people(c).filter(s=>!isT(s)),b=el('button','cls',c);b.append(el('small','',P.filter(s=>V[s.id]).length+'/'+P.length));b.setAttribute('aria-pressed',c===cls);b.onclick=()=>{cls=c;render()};r.append(b)});d.append(r);return d}));
   $('clsT').textContent=cls.replace('-','학년 ')+'반';
-  $('names').replaceChildren(...people(cls).map(s=>{const v=V[s.id],li=el('li'),b=el('button','st'+(v?' done':'')),x=el('span','box'),t=el('span');
+  $('names').replaceChildren(...people(cls).map(s=>{const v=V[s.id],li=el('li'),b=el('button','st'+(isT(s)?' tc':'')+(v?' done':'')),x=el('span','box'),t=el('span');
    x.innerHTML='<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10l5 5 9-11" fill="none" stroke="currentColor" stroke-width="3.5"/></svg>';
-   t.append(el('span','n',v?hm(v.t)+' 방문':label(s)),el('strong','',s.name));b.append(x,t);
+   t.append(el('span','n',v?(s.home?'담임 ':'')+hm(v.t)+' 방문':label(s)),el('strong','',s.home?s.name.replace(/ 선생님$/,''):s.name));b.append(x,t);
    b.setAttribute('aria-label',`${label(s)} ${s.name}${v?', 방문 완료':''}`);b.onclick=()=>open(s);li.append(b);return li}));
  }
  if(view==='book'){
@@ -79,8 +81,11 @@ const unb=t=>Uint8Array.from(atob(t.replace(/-/g,'+').replace(/_/g,'/')),c=>c.ch
 const docUrl=(doc,gid)=>/^[\w-]{20,}$/.test(doc||'')?`https://docs.google.com/spreadsheets/d/${doc}/edit#gid=${/^\d+$/.test(gid)?gid:0}`:'';
 // 시트 파일 주소가 없는 예전 링크로 연 기기용. 링크 안의 시트 암호가 있어야만 풀린다
 const SEALED='jWAywbJay9BSZwZsZpFS_tg5xhNQpEJYGyUA3l4gZCUTWMkQ6e5_hMqOzIQkwcR-U8l_CQ0fbk4rWgdQgXQUUSEQXfx2G65AxBz8pYDdGIqN1A';
-async function oldView(token){const b=unb(SEALED),k=await crypto.subtle.importKey('raw',await crypto.subtle.digest('SHA-256',new TextEncoder().encode('view:'+token)),'AES-GCM',false,['decrypt']);
- return docUrl(...new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},k,b.slice(12))).split('.'))}
+// 담임선생님 이름도 같은 방식으로 잠가 둔다
+const SEALED_HOME='xuJ2lCAKf4H3J632vFquuNxbxhMKWxdldfxV7VWUcq6Q3vUY-wI911fe1c1jDFFCEIzD3ws3XC4Vhjtx8TgBJqY8_WG0BVoMcAovWm_zOpTFxH-pqqOkb-KRS7ZPn4f-MKKfoWcgd6JeJ9sDGEQj497xCrY3xrf61pnYPKd9qU1qRKki1FMFY_VqbPM7FDvLNTrepa3Km41L2CmzMYhjcAA6KM1JdiDWE-d2fNjrbD2xis5wS09hANIbVsBVDvcN7gIrVBw92lamGLwW1I-G6uRPCuNj2j07gO_K4cs5mR4ZP-icQsamhfRHoblZvPk5sNbekm5fJ4T8C8CHK3MJKny0Vqn2NIoWrkTnJXH-AEcLWcafZuLWyUu1a-oI71AGr-6Pq-x5oSB2fYZb7gwlwA2Rlt5mQ2k1ZP1zmTD0WvIAey5nXXQKihEAT5dhDmTtUCnewxA0-gE17qiGTz_R';
+async function unseal(kind,token,text){const b=unb(text),k=await crypto.subtle.importKey('raw',await crypto.subtle.digest('SHA-256',new TextEncoder().encode(kind+':'+token)),'AES-GCM',false,['decrypt']);
+ return new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},k,b.slice(12)))}
+const oldView=async token=>docUrl(...(await unseal('view',token,SEALED)).split('.'));
 function readCfg(raw){
  const[v,id,token,hash,cl,ab,nm,doc,gid]=raw.trim().split('.');if(v!=='1'||!/^[\w-]{20,}$/.test(id)||!token||!/^[0-9a-f]{64}$/.test(hash)||!nm)throw 0;
  const abc=[...new TextDecoder().decode(unb(ab))],roster={},keys=cl.split(',');let k=0,n=1,name='';
@@ -104,7 +109,7 @@ async function api(path,method='GET',body){
 function call(op,extra={}){const job=chain.then(()=>run(op,extra));chain=job.catch(()=>{});return job}
 async function run(op,extra){
  if(!ready)return;const d0=load();
- const who=new Map([...Object.keys(ROSTER).flatMap(c=>ROSTER[c].map(([n,name])=>[c+'-'+n,{c,n,name}])),...d0.added.map(a=>[a.id,a])]);
+ const who=new Map([...Object.keys(ROSTER).flatMap(c=>[...homes(c).map(h=>[h.id,h]),...ROSTER[c].map(([n,name])=>[c+'-'+n,{c,n,name}])]),...d0.added.map(a=>[a.id,a])]);
  const sent=op==='edit'?Object.entries(d0.visits).filter(([id,v])=>id===extra.id&&v.ed&&who.has(id)):op==='sync'?Object.entries(d0.visits).filter(([id,v])=>v.p&&!v.ed&&who.has(id)).sort((a,b)=>a[1].t-b[1].t).slice(0,40):[];
  if(op==='edit'&&!sent.length)return;
  const have=Object.entries(d0.visits).filter(([,v])=>!v.p).map(([id,v])=>id+':'+v.k);
@@ -196,7 +201,7 @@ $('signF').onsubmit=async e=>{
   safe(d=>{const v=d.visits[s.id];if(d.ok||!v||v.no)return false;v.no=freeNo(d)})}setBusy(false);S=load();ok=S.visits[s.id]?.k===rec.k}
  cur=null;$('sign').close();if(!ready)return;
  if(!ok){S=load();render();say(who(s)+'은 이미 다녀갔어요.');return}
- if(isT(s))view='book'; // 선생님 메뉴가 열린 채로 패드를 넘기지 않게 한다
+ if(view==='admin')view='book'; // 선생님 메뉴가 열린 채로 패드를 넘기지 않게 한다
  render();done(s,S.visits[s.id].no);
 };
 let okWho=null;function done(s,no){okWho=s;const win=PRIZES.includes(no);
@@ -231,9 +236,9 @@ $('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)r
  try{b=JSON.parse(await f.text());if(b.app!==KEY||!b.visits||!Array.isArray(b.added))throw 0}catch(x){say('이 부스의 백업 파일이 아니에요.');return}
  let n=0;if(safe(d=>{
   for(const a of b.added)if((ROSTER[a.c]||a.c===TC)&&!d.added.some(x=>x.id===a.id))d.added.push({id:String(a.id),c:a.c,n:null,name:String(a.name)});
-  const ids=new Set([...Object.keys(ROSTER).flatMap(c=>ROSTER[c].map(r=>c+'-'+r[0])),...d.added.map(a=>a.id)]);
+  const ids=new Set([...Object.keys(ROSTER).flatMap(c=>[...homes(c).map(h=>h.id),...ROSTER[c].map(r=>c+'-'+r[0])]),...d.added.map(a=>a.id)]);
   for(const[id,v]of Object.entries(b.visits)){if(!ids.has(id)||!Number.isFinite(v?.t))continue;const o=d.visits[id];if(!o)n++;if(o)continue;
-   const x=clean(v);if(!x.no||Object.values(d.visits).some(y=>y.no===x.no))x.no=id.startsWith('0-0-')?teacherNo(d):freeNo(d);x.p=1;d.visits[id]=x}
+   const x=clean(v);if(!x.no||Object.values(d.visits).some(y=>y.no===x.no))x.no=/-x\d$|^0-0-/.test(id)?teacherNo(d):freeNo(d);x.p=1;d.visits[id]=x}
  })){render();say(`백업을 합쳤어요. 새 방문 기록 ${n}명.`);tick()}};
 $('addF').onsubmit=e=>{e.preventDefault();const name=$('addN').value.trim(),c=$('addC').value;if(!name)return;
  if(isT({n:null,name})){say('선생님은 이 화면 위의 ‘선생님 방명록 쓰기’ 버튼으로 남겨 주세요.');return}
@@ -247,9 +252,10 @@ addEventListener('storage',e=>{if(e.key===KEY||e.key===null){S=load();render()}}
 
 // 기기 잠금: 로그인하기 전에는 명단을 받지도, 그리지도 않는다
 function show(on){for(const i of['nav','count'])$(i).hidden=!on;$('lock').hidden=on;if(!on)for(const i of['v-list','v-book','v-admin'])$(i).hidden=true}
-function lock(){ready=false;ROSTER={};for(const i of['names','classes','book','vis','added','prz'])$(i).replaceChildren();
+function lock(){ready=false;ROSTER={};HOME={};for(const i of['names','classes','book','vis','added','prz'])$(i).replaceChildren();
  for(const i of['sign','pinD','okDlg','tchW'])if($(i).open)$(i).close();show(false);$('lockI').focus()}
-async function start(){const j=await api('roster');if(cfg&&!cfg.view)cfg.view=await oldView(cfg.token).catch(()=>'');ROSTER=j.roster;cls=ROSTER[cls]?cls:Object.keys(ROSTER)[0];
+async function start(){const j=await api('roster');if(cfg&&!cfg.view)cfg.view=await oldView(cfg.token).catch(()=>'');
+ HOME=cfg?await unseal('hr',cfg.token,SEALED_HOME).then(JSON.parse).catch(()=>({})):{};ROSTER=j.roster;cls=ROSTER[cls]?cls:Object.keys(ROSTER)[0];
  $('addC').replaceChildren(...Object.keys(ROSTER).map(c=>new Option(c,c)));view='list';ready=true;S=load();show(true);render();tick()}
 $('lockF').onsubmit=async e=>{e.preventDefault();$('lockE').textContent='';$('lockB').disabled=true;
  try{const t=$('lockI').value,i=t.indexOf('#s=');if(i>=0)useLink(t.slice(i+3));else await api('login','POST',{password:t});$('lockI').value='';await start()}catch(x){$('lockE').textContent=x.message}$('lockB').disabled=false};

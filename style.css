@@ -97,6 +97,7 @@ canvas{display:block;width:100%;aspect-ratio:18/7;border:3px dashed var(--k);bor
 .empty{padding:48px 0;text-align:center;font-weight:600}
 .exit{position:sticky;top:0;z-index:2;display:flex;justify-content:flex-end;height:0}.exit .btn{height:48px}#whoC,#who{padding-right:110px}
 #tch{margin:0 0 24px 8px;min-height:58px;padding:7px 28px;font-size:21px;background:var(--mint)}
+.st.tc:not(.done){background:var(--mint)}
 .own{display:flex;gap:6px;justify-content:flex-end;margin-top:10px}.own button{font:inherit;font-size:14px;font-weight:700;color:inherit;background:#fff;border:2px solid var(--k);border-radius:99px;min-height:40px;padding:4px 14px}
 .two{display:flex;gap:6px;flex:none}#okDlg .acts{flex-wrap:wrap}
 .btn:disabled{opacity:.5}
