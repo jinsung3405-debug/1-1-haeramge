@@ -6,6 +6,8 @@ const TEACHER_SEC = 60 * 30; // 선생님 권한 유지: 30분
 const sha = (s) => createHash('sha256').update(String(s)).digest();
 const same = (a, b) => timingSafeEqual(sha(a), sha(b));
 
+const ENV_NAMES = ['TEACHER_PASSWORD', 'SHEET_URL', 'SHEET_TOKEN', 'ROSTER_JSON'];
+
 export function env(name) {
   const v = process.env[name];
   if (!v) throw new Error(`환경변수 ${name} 이(가) 없습니다.`);
@@ -46,6 +48,6 @@ export const guard = (fn) => async (req, res) => {
     await fn(req, res);
   } catch (e) {
     console.error(e);
-    send(res, 500, { ok: false, error: 'config' });
+    send(res, 500, { ok: false, error: 'config', missing: ENV_NAMES.filter((n) => !process.env[n]) });
   }
 };

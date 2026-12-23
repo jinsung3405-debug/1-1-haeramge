@@ -68,7 +68,7 @@ async function api(path,method='GET',body){
  let r,j;
  try{r=await fetch('/api/'+path,{method,headers:body?{'Content-Type':'application/json'}:{},body:body&&JSON.stringify(body),signal:AbortSignal.timeout(25000)});j=await r.json()}
  catch(e){throw Object.assign(Error('인터넷 연결을 확인해 주세요.'),{code:'net'})}
- if(!j.ok){if(j.error==='auth')lock();throw Object.assign(Error(ERR[j.error]||'잠시 후 다시 해 주세요.'),{code:j.error})}
+ if(!j.ok){if(j.error==='auth')lock();throw Object.assign(Error(j.missing?.length?`Vercel 환경변수가 없습니다: ${j.missing.join(', ')}`:ERR[j.error]||'잠시 후 다시 해 주세요.'),{code:j.error})}
  return j}
 function call(op,extra={}){const job=chain.then(()=>run(op,extra));chain=job.catch(()=>{});return job}
 async function run(op,extra){
